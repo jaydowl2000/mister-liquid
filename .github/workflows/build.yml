@@ -7,8 +7,18 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Find project
+        id: find
+        run: |
+          F=$(find . -name CMakeLists.txt -not -path './build/*' | head -1)
+          if [ -z "$F" ]; then
+            echo "CMakeLists.txt not found. Repo contains:"
+            find . -not -path './.git/*' | head -80
+            exit 1
+          fi
+          echo "dir=$(dirname "$F")" >> "$GITHUB_OUTPUT"
       - name: Configure
-        run: cmake -B build -G Xcode -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 "-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
+        run: cmake -S "${{ steps.find.outputs.dir }}" -B build -G Xcode -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 "-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
       - name: Build VST3 and AU
         run: cmake --build build --config Release --target MisterLiquid_VST3 MisterLiquid_AU
       - name: Package
