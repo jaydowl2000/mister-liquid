@@ -5,7 +5,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")           # older Macs:
 set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "")        # remove arm64 on a pre-2020 Intel-only toolchain
 
 include(FetchContent)
-FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 7.0.12 GIT_SHALLOW ON)
+FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.8 GIT_SHALLOW ON)
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(MisterLiquid
