@@ -4,9 +4,11 @@ on:
   push:
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
+      - name: Use Xcode 15.4
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
       - name: Find project
         id: find
         run: |
@@ -18,15 +20,18 @@ jobs:
           fi
           echo "dir=$(dirname "$F")" >> "$GITHUB_OUTPUT"
       - name: Configure
-        run: cmake -S "${{ steps.find.outputs.dir }}" -B build -G Xcode -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 "-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
+        run: cmake -S "${{ steps.find.outputs.dir }}" -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 "-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
       - name: Build VST3 and AU
-        run: cmake --build build --config Release --target MisterLiquid_VST3 MisterLiquid_AU
+        run: cmake --build build --target MisterLiquid_VST3 MisterLiquid_AU -j 4
       - name: Package
         run: |
           mkdir out
-          ditto -c -k --sequesterRsrc --keepParent "build/MisterLiquid_artefacts/Release/VST3/Mister Liquid.vst3" "out/Mister Liquid VST3.zip"
-          ditto -c -k --sequesterRsrc --keepParent "build/MisterLiquid_artefacts/Release/AU/Mister Liquid.component" "out/Mister Liquid AU.zip"
+          VST=$(find build -name "Mister Liquid.vst3" -type d | head -1)
+          AU=$(find build -name "Mister Liquid.component" -type d | head -1)
+          ditto -c -k --sequesterRsrc --keepParent "$VST" "out/Mister Liquid VST3.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$AU" "out/Mister Liquid AU.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: MisterLiquid-mac
           path: out/*.zip
+        
