@@ -29,6 +29,11 @@ MisterLiquidEditor::MisterLiquidEditor(MisterLiquidProcessor& p) : AudioProcesso
     patchBox.setSelectedId(p.getCurrentProgram() + 1, juce::dontSendNotification);
     patchBox.onChange = [this] { proc.setCurrentProgram(patchBox.getSelectedId() - 1); };
     addAndMakeVisible(patchBox);
+    mixSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    mixSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 90, 20);
+    mixSlider.setTextValueSuffix(" % wet");
+    addAndMakeVisible(mixSlider);
+    aMix = std::make_unique<SA>(proc.apvts, "mix", mixSlider);
     setupColumn(left, "L"); setupColumn(right, "R");
     const char* names[4] = { "Splash", "Ripple", "Viscosity", "Reverb" };
     for (int i = 0; i < 4; ++i) { labels[i].setText(names[i], juce::dontSendNotification); labels[i].setJustificationType(juce::Justification::centredRight); addAndMakeVisible(labels[i]); }
@@ -42,7 +47,8 @@ void MisterLiquidEditor::paint(juce::Graphics& g) {
 
 void MisterLiquidEditor::resized() {
     auto r = getLocalBounds().withTrimmedLeft(268).reduced(10);
-    patchBox.setBounds(r.removeFromTop(26)); r.removeFromTop(8);
+    patchBox.setBounds(r.removeFromTop(26)); r.removeFromTop(4);
+    mixSlider.setBounds(r.removeFromTop(24)); r.removeFromTop(6);
     auto labelCol = r.removeFromLeft(70);
     auto doCol = [&](Column& c, juce::Rectangle<int> a) {
         c.title.setBounds(a.removeFromTop(20));

@@ -20,6 +20,8 @@ private:
     MisterLiquidProcessor& proc;
     juce::Image background;
     juce::ComboBox patchBox;
+    juce::Slider mixSlider;
+    std::unique_ptr<SA> aMix;
     Column left, right;
     juce::Label labels[4];
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MisterLiquidEditor)

@@ -27,6 +27,7 @@ struct ChannelParams {
 
 struct Params {
     ChannelParams ch[2];  // 0 = left, 1 = right
+    float mix = 50.0f;    // 0..100 % wet. 50 = original behaviour (dry + wet), 100 = fully wet, 0 = dry
 };
 
 // ---------------------------------------------------------------- helpers
@@ -154,20 +155,21 @@ public:
         lfoA.setSampleRate(fs); lfoB.setSampleRate(fs);
         lfoB.setPhase(0.37f);
         rev.init(fs, index == 0 ? 0 : 23);
-        for (auto* s : {&sFb, &sDepth, &sRate, &sRev}) s->setup(fs, 20.0f);
+        for (auto* s : {&sFb, &sDepth, &sRate, &sRev, &sMix}) s->setup(fs, 20.0f);
         reset();
     }
     void reset() {
-        d1.clear(); d2.clear(); rev.clear(); sFb.reset(0); sDepth.reset(0); sRate.reset(0); sRev.reset(0);
+        d1.clear(); d2.clear(); rev.clear(); sFb.reset(0); sDepth.reset(0); sRate.reset(0); sRev.reset(0); sMix.reset(0.5f);
         started = false;
     }
     void setParams(const ChannelParams& p) { P = p; }
+    void setMix(float percent) { mixT = percent; }
     float process(float x) {
         const float fbT   = std::min(0.92f, std::max(0.0f, P.splash / 10.0f) * 0.92f);
         const float depthT = std::max(-1.0f, std::min(1.0f, P.ripple / 5.0f));
         const float rateT = 0.1f * std::pow(2.0f, std::max(0.0f, std::min(10.0f, P.visc)) * 0.7f);
         const float revT  = std::max(0.0f, std::min(10.0f, P.rev)) / 10.0f;
-        if (!started) { sFb.reset(fbT); sDepth.reset(depthT); sRate.reset(rateT); sRev.reset(revT); started = true; }
+        if (!started) { sFb.reset(fbT); sDepth.reset(depthT); sRate.reset(rateT); sRev.reset(revT); sMix.reset(mixT / 100.0f); started = true; }
         const float fb = sFb.process(fbT), depth = sDepth.process(depthT), rate = sRate.process(rateT), rv = sRev.process(revT);
         lfoA.setRate(rate); lfoB.setRate(rate * 1.13f);
 
@@ -187,20 +189,23 @@ public:
 
         if (P.io) y += rv * kRevGain * rev.process(y);
         else      rev.process(0.0f);  // keep tails decaying while bypassed
-        return softClip(flushDenormal(y));
+        // Dry/wet: 50% = dry at unity + wet at unity (the original sound); 100% = wet only; 0% = dry only.
+        const float mx = sMix.process(mixT / 100.0f);
+        const float dryG = std::min(1.0f, 2.0f * (1.0f - mx)), wetG = std::min(1.0f, 2.0f * mx);
+        return softClip(flushDenormal(dryG * x + wetG * (y - x)));
     }
 private:
     static constexpr float kRevGain = 12.0f;  // Freeverb wet scaling (tuned by level test)
     float fs = 44100.0f, t1 = 0.06f, t2 = 0.13f;
-    DelayLine d1, d2; Lfo lfoA, lfoB; Freeverb rev; OnePole sFb, sDepth, sRate, sRev;
-    ChannelParams P; bool started = false;
+    DelayLine d1, d2; Lfo lfoA, lfoB; Freeverb rev; OnePole sFb, sDepth, sRate, sRev, sMix;
+    ChannelParams P; float mixT = 50.0f; bool started = false;
 };
 
 class Processor {
 public:
     void prepare(float sampleRate) { ch[0].prepare(sampleRate, 0); ch[1].prepare(sampleRate, 1); }
     void reset() { ch[0].reset(); ch[1].reset(); }
-    void setParams(const Params& p) { ch[0].setParams(p.ch[0]); ch[1].setParams(p.ch[1]); }
+    void setParams(const Params& p) { ch[0].setParams(p.ch[0]); ch[1].setParams(p.ch[1]); ch[0].setMix(p.mix); ch[1].setMix(p.mix); }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n) {
         for (int i = 0; i < n; ++i) { outL[i] = ch[0].process(inL[i]); outR[i] = ch[1].process(inR ? inR[i] : inL[i]); }
     }

@@ -20,6 +20,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MisterLiquidProcessor::creat
         l.add(std::make_unique<AudioParameterFloat>(ParameterID{ "reverb" + s, 1 }, name + "Reverb",   NormalisableRange<float>(0.0f, 10.0f, 0.01f), 0.0f));
         l.add(std::make_unique<AudioParameterBool>(ParameterID{ "io" + s, 1 },      name + "Reverb On", false));
     }
+    l.add(std::make_unique<AudioParameterFloat>(ParameterID{ "mix", 1 }, "Dry/Wet", NormalisableRange<float>(0.0f, 100.0f, 0.1f), 50.0f));
     return l;
 }
 
@@ -48,6 +49,7 @@ void MisterLiquidProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mi
         p.ch[c].rev    = apvts.getRawParameterValue(id("reverb"))->load();
         p.ch[c].io     = apvts.getRawParameterValue(id("io"))->load() > 0.5f;
     }
+    p.mix = apvts.getRawParameterValue("mix")->load();
     dsp.setParams(p);
     if (buf.getNumChannels() < 2) return;
     float* l = buf.getWritePointer(0); float* r = buf.getWritePointer(1);
